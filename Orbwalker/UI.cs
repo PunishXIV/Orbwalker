@@ -116,10 +116,8 @@ internal static unsafe class UI
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
-        if (C.ControllerMode)
-            DrawKeybind("Movement Release Button", ref C.ReleaseButton);
-        else
-            DrawKeybind("Movement Release Key", ref C.ReleaseKey);
+        DrawKeybind("Movement Release Key", ref C.ReleaseKey);
+        DrawKeybind("Movement Release Button", ref C.ReleaseButton);
         ImGuiComponents.HelpMarker("Bind a key to instantly unlock player movement and cancel any channeling cast. Note that movement is only enabled whilst the key is held, therefore a mouse button is recommended.");
         ImGui.Checkbox($"Permanently Release", ref C.UnlockPermanently);
         ImGuiComponents.HelpMarker("Releases player movement - used primarily by the release key setting above.");
@@ -127,23 +125,20 @@ internal static unsafe class UI
         ImGuiComponents.HelpMarker("Switches the movement release key from needing to be held, to becoming a toggle.");
         Spacing();
         ImGuiEx.RadioButtonBool("Hold", "Toggle", ref C.IsHoldToRelease, true);
-        if (!C.ControllerMode)
+        ImGui.Separator();
+        ImGui.Spacing();
+        ImGui.Checkbox($"Enable Mouse Button Release", ref C.DisableMouseDisabling);
+        ImGuiComponents.HelpMarker("Allows emergency movement via holding down MB1 and MB2 simultaneously.");
+        ImGuiEx.TextV($"Movement keys:");
+        ImGui.SameLine();
+        ImGuiEx.SetNextItemWidth(0.8f);
+        if (ImGui.BeginCombo($"##movekeys", $"{C.MoveKeys.Print()}"))
         {
-            ImGui.Separator();
-            ImGui.Spacing();
-            ImGui.Checkbox($"Enable Mouse Button Release", ref C.DisableMouseDisabling);
-            ImGuiComponents.HelpMarker("Allows emergency movement via holding down MB1 and MB2 simultaneously.");
-            ImGuiEx.TextV($"Movement keys:");
-            ImGui.SameLine();
-            ImGuiEx.SetNextItemWidth(0.8f);
-            if (ImGui.BeginCombo($"##movekeys", $"{C.MoveKeys.Print()}"))
+            foreach (var x in Svc.KeyState.GetValidVirtualKeys())
             {
-                foreach (var x in Svc.KeyState.GetValidVirtualKeys())
-                {
-                    ImGuiEx.CollectionCheckbox($"{x}", x, C.MoveKeys);
-                }
-                ImGui.EndCombo();
+                ImGuiEx.CollectionCheckbox($"{x}", x, C.MoveKeys);
             }
+            ImGui.EndCombo();
         }
         ImGui.Spacing();
         ImGui.Separator();

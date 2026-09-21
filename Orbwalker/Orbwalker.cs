@@ -73,9 +73,8 @@ public unsafe class Orbwalker : IDalamudPlugin
     internal bool IsUnlockKeyHeld()
     {
         if (Framework.Instance()->WindowInactive) return false;
-        return C.ControllerMode
-            ? C.ReleaseButton != GamepadButtons.None && (GamePad.IsButtonPressed(C.ReleaseButton) || GamePad.IsButtonHeld(C.ReleaseButton))
-            : C.ReleaseKey != Keys.None && IsKeyPressed((int)C.ReleaseKey);
+        return C.ReleaseKey != Keys.None && IsKeyPressed((int)C.ReleaseKey)
+            || C.ReleaseButton != GamepadButtons.None && (GamePad.IsButtonPressed(C.ReleaseButton) || GamePad.IsButtonHeld(C.ReleaseButton));
     }
 
     internal bool IsBlockKeyHeld()
