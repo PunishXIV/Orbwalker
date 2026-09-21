@@ -29,6 +29,10 @@ internal unsafe class Memory : IDisposable
     internal void EnableDisableBuffer()
     {
         var enabled = C.Enabled && C.Buffer;
+        if (!enabled)
+        {
+            P.DelayedAction = null;
+        }
         if (enabled && !UseActionHook.IsEnabled)
         {
             UseActionHook.Enable();
@@ -53,9 +57,10 @@ internal unsafe class Memory : IDisposable
                     P.BlockMovementUntil = Environment.TickCount64 + (long)(P.Config.GroundedHold * 1000);
 
                 // was ActionType.Spell before, changed because outdated
-                if (P.DelayedAction == null && type == ActionType.Action && Util.IsActionCastable(acId) && Util.GCD == 0 && AgentMap.Instance()->IsPlayerMoving && !am->ActionQueued && !Util.CheckTpRetMnt(acId, type))
+                AgentMap* agentMap = AgentMap.Instance();
+                if (P.DelayedAction == null && type == ActionType.Action && Util.IsActionCastable(acId) && Util.GCD == 0 && agentMap != null && agentMap->IsPlayerMoving && am != null && !am->ActionQueued && !Util.CheckTpRetMnt(acId, type))
                 {
-                    P.DelayedAction = new(acId, type, 0, target, a5, a6, a7, a8);
+                    P.DelayedAction = new(acId, type, target, a5, a6, a7);
                     return false;
                 }
             }
