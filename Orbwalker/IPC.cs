@@ -21,10 +21,18 @@ internal class IPC
     [EzIPC] public List<uint> EnabledJobs() => C.EnabledJobs.Where(x => x.Value).SelectMulti(x => (uint)x.Key).ToList();
 
 
-    [EzIPC] public void SetPluginEnabled(bool v) => C.Enabled = v;
+    [EzIPC] public void SetPluginEnabled(bool v)
+    {
+        C.Enabled = v;
+        P.Memory.EnableDisableBuffer();
+    }
     [EzIPC] public void SetSlideAuto(bool v) => C.IsSlideAuto = v;
     [EzIPC] public void SetOrbwalkingMode(bool v) => C.ForceStopMoveCombat = v;
-    [EzIPC] public void SetBuffer(bool v) => C.Buffer = v;
+    [EzIPC] public void SetBuffer(bool v)
+    {
+        C.Buffer = v;
+        P.Memory.EnableDisableBuffer();
+    }
     [EzIPC] public void SetControllerMode(bool v) => C.ControllerMode = v;
     [EzIPC] public void SetMouseButtonRelease(bool v) => C.DisableMouseDisabling = v;
     [EzIPC] public void SetPvP(bool v) => C.PVP = v;

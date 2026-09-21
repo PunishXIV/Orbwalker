@@ -18,7 +18,7 @@ public unsafe class Orbwalker : IDalamudPlugin
     internal static Orbwalker P;
     internal long BlockMovementUntil = 0;
     internal Config Config;
-    internal DelayedAction DelayedAction;
+    internal DelayedAction? DelayedAction;
     internal IPC IPC;
     private bool IsReleaseButtonHeld;
     internal Memory Memory;
@@ -113,14 +113,25 @@ public unsafe class Orbwalker : IDalamudPlugin
 
     private void PerformDelayedAction()
     {
-        if (DelayedAction != null && DelayedAction.actionId != 0 && !AgentMap.Instance()->IsPlayerMoving &&
-            Player.Available)
+        DelayedAction? delayedAction = DelayedAction;
+        if (delayedAction == null)
+            return;
+
+        if (!C.Enabled || !C.Buffer || !Player.Available || delayedAction.IsExpired)
         {
-            ActionManager* actionManager = ActionManager.Instance();
-            PluginLog.Debug($"Using action {DelayedAction}");
+            PluginLog.Debug($"Discarding delayed action {delayedAction}");
+            DelayedAction = null;
+            return;
+        }
+
+        AgentMap* agentMap = AgentMap.Instance();
+        ActionManager* actionManager = ActionManager.Instance();
+        if (agentMap != null && actionManager != null && !agentMap->IsPlayerMoving)
+        {
+            PluginLog.Debug($"Using action {delayedAction}");
             try
             {
-                DelayedAction.Use();
+                delayedAction.Use(actionManager);
             }
             catch (Exception e)
             {
