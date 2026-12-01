@@ -1,32 +1,34 @@
 ﻿using FFXIVClientStructs.FFXIV.Client.Game;
+using static FFXIVClientStructs.FFXIV.Client.Game.ActionManager;
 namespace Orbwalker;
 
 internal unsafe class DelayedAction
 {
-    internal uint a5, a6, a7;
-    internal void* a8;
+    internal uint extraParam, comboRouteId;
+    internal UseActionMode mode;
+    internal bool* outOptAreaTargeted;
     internal uint actionId;
     internal long execAt;
-    internal long targetId;
+    internal ulong targetId;
     internal ActionType type;
 
-    internal DelayedAction(uint actionId, ActionType type, long execAt, long targetId, uint a5, uint a6, uint a7, void* a8)
+    internal DelayedAction(uint actionId, ActionType type, long execAt, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
         this.actionId = actionId;
         this.execAt = execAt;
         this.targetId = targetId;
-        this.a5 = a5;
-        this.a6 = a6;
-        this.a7 = a7;
-        this.a8 = a8;
+        this.extraParam = extraParam;
+        this.mode = mode;
+        this.comboRouteId = comboRouteId;
+        this.outOptAreaTargeted = outOptAreaTargeted;
         this.type = type;
         PluginLog.Debug($"Generated delayed action: {this}");
     }
 
     internal void Use()
     {
-        P.Memory.UseActionHook.Original.Invoke(ActionManager.Instance(), type, actionId, targetId, a5, a6, a7, a8);
+        P.Memory.UseActionHook.Original.Invoke(ActionManager.Instance(), type, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
     }
 
-    public override string ToString() => $"[id={actionId}, type={type}, execAt={execAt}, target={targetId:X16}, a5={a5}, a6={a6}, a7={a7}, a8={(nint)a8:X16}]";
+    public override string ToString() => $"[id={actionId}, type={type}, execAt={execAt}, target={targetId:X16}, a5={extraParam}, a6={mode}, a7={comboRouteId}, a8={(nint)outOptAreaTargeted:X16}]";
 }

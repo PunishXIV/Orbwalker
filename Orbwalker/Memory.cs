@@ -3,17 +3,17 @@ using Dalamud.Utility.Signatures;
 using ECommons.Hooks;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace Orbwalker;
 
 internal unsafe class Memory : IDisposable
 {
-    internal delegate bool UseActionDelegate(ActionManager* am, ActionType type, uint acId, long target, uint a5, uint a6, uint a7, void* a8);
-    internal Hook<UseActionDelegate> UseActionHook;
+    internal Hook<ActionManager.Delegates.UseAction> UseActionHook;
     internal Memory()
     {
-        UseActionHook = Svc.Hook.HookFromAddress<UseActionDelegate>((nint)ActionManager.MemberFunctionPointers.UseAction, UseActionDetour);
+        UseActionHook = Svc.Hook.HookFromAddress<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, UseActionDetour);
         SignatureHelper.Initialise(this);
         PluginLog.Debug($"forceDisableMovementPtr = {forceDisableMovementPtr:X16}");
         SendAction.Init((long targetObjectId, byte actionType, uint actionId, ushort sequence, long a5, long a6, long a7, long a8, long a9) =>
@@ -24,6 +24,10 @@ internal unsafe class Memory : IDisposable
                 PluginLog.Debug($"Blocking movement until {P.BlockMovementUntil} because of action {actionId}");
             }
         });
+        this.InputData_IsInputIdDownHook = Svc.Hook.HookFromAddress<InputData.Delegates.IsInputIdDown>(InputData.MemberFunctionPointers.IsInputIdDown, InputData_IsInputIdDownDetour);
+        this.InputData_IsInputIdHeldHook = Svc.Hook.HookFromAddress<InputData.Delegates.IsInputIdHeld>(InputData.MemberFunctionPointers.IsInputIdHeld, InputData_IsInputIdHeldDetour);
+        this.InputData_IsInputIdPressedHook = Svc.Hook.HookFromAddress<InputData.Delegates.IsInputIdPressed>(InputData.MemberFunctionPointers.IsInputIdPressed, InputData_IsInputIdPressedDetour);
+        this.InputData_IsInputIdReleasedHook = Svc.Hook.HookFromAddress<InputData.Delegates.IsInputIdReleased>(InputData.MemberFunctionPointers.IsInputIdReleased, InputData_IsInputIdReleasedDetour);
     }
 
     internal void EnableDisableBuffer()
@@ -41,7 +45,7 @@ internal unsafe class Memory : IDisposable
         }
     }
 
-    private bool UseActionDetour(ActionManager* am, ActionType type, uint acId, long target, uint a5, uint a6, uint a7, void* a8)
+    private bool UseActionDetour(ActionManager* am, ActionType type, uint acId, ulong target, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
         if (C.Enabled && C.Buffer && !P.ShouldUnlock && Util.CanUsePlugin())
         {
@@ -55,7 +59,7 @@ internal unsafe class Memory : IDisposable
                 // was ActionType.Spell before, changed because outdated
                 if (P.DelayedAction == null && type == ActionType.Action && Util.IsActionCastable(acId) && Util.GCD == 0 && AgentMap.Instance()->IsPlayerMoving && !am->ActionQueued && !Util.CheckTpRetMnt(acId, type))
                 {
-                    P.DelayedAction = new(acId, type, 0, target, a5, a6, a7, a8);
+                    P.DelayedAction = new(acId, type, 0, target, extraParam, mode, comboRouteId, outOptAreaTargeted);
                     return false;
                 }
             }
@@ -64,7 +68,7 @@ internal unsafe class Memory : IDisposable
                 e.Log();
             }
         }
-        var ret = UseActionHook.Original(am, type, acId, target, a5, a6, a7, a8);
+        var ret = UseActionHook.Original(am, type, acId, target, extraParam, mode, comboRouteId, outOptAreaTargeted);
         return ret;
     }
 
@@ -86,55 +90,47 @@ internal unsafe class Memory : IDisposable
     }
 
 
-    delegate byte InputData_IsInputIDKeyPressedDelegate(nint a1, int key);
-    [Signature("E8 ?? ?? ?? ?? 4C 8D 76 06", DetourName = nameof(InputData_IsInputIDKeyPressedDetour), Fallibility = Fallibility.Infallible)]
-    Hook<InputData_IsInputIDKeyPressedDelegate> InputData_IsInputIDKeyPressedHook;
-    byte InputData_IsInputIDKeyPressedDetour(nint a1, int key)
+    Hook<InputData.Delegates.IsInputIdDown> InputData_IsInputIdDownHook;
+    bool InputData_IsInputIdDownDetour(InputData* a1, InputId key)
     {
         //InternalLog.Verbose($"Pressed: {key}");
-        if (key.EqualsAny(MoveManager.BlockedKeys)) return 0;
-        return InputData_IsInputIDKeyPressedHook.Original(a1, key);
+        if (((int)key).EqualsAny(MoveManager.BlockedKeys)) return false;
+        return InputData_IsInputIdDownHook.Original(a1, key);
     }
 
 
-    delegate byte InputData_IsInputIDKeyClickedDelegate(nint a1, int key);
-    [Signature("48 89 5C 24 ?? 56 41 56 41 57 48 83 EC 20 48 63 C2", DetourName = nameof(InputData_IsInputIDKeyClickedDetour), Fallibility = Fallibility.Infallible)]
-    Hook<InputData_IsInputIDKeyClickedDelegate> InputData_IsInputIDKeyClickedHook;
-    byte InputData_IsInputIDKeyClickedDetour(nint a1, int key)
+    Hook<InputData.Delegates.IsInputIdPressed> InputData_IsInputIdPressedHook;
+    bool InputData_IsInputIdPressedDetour(InputData* a1, InputId key)
     {
         //InternalLog.Verbose($"Clicked: {key}");
-        if (key.EqualsAny(MoveManager.BlockedKeys)) return 0;
-        return InputData_IsInputIDKeyClickedHook.Original(a1, key);
+        if (((int)key).EqualsAny(MoveManager.BlockedKeys)) return false;
+        return InputData_IsInputIdPressedHook.Original(a1, key);
     }
 
 
-    delegate byte InputData_IsInputIDKeyHeldDelegate(nint a1, int key);
-    [Signature("E8 ?? ?? ?? ?? 84 C0 74 35 EB 05", DetourName = nameof(InputData_IsInputIDKeyHeldDetour), Fallibility = Fallibility.Infallible)]
-    Hook<InputData_IsInputIDKeyHeldDelegate> InputData_IsInputIDKeyHeldHook;
-    byte InputData_IsInputIDKeyHeldDetour(nint a1, int key)
+    Hook<InputData.Delegates.IsInputIdHeld> InputData_IsInputIdHeldHook;
+    bool InputData_IsInputIdHeldDetour(InputData* a1, InputId key)
     {
         //InternalLog.Verbose($"Held: {key}");
-        if (key.EqualsAny(MoveManager.BlockedKeys)) return 0;
-        return InputData_IsInputIDKeyHeldHook.Original(a1, key);
+        if (((int)key).EqualsAny(MoveManager.BlockedKeys)) return false;
+        return InputData_IsInputIdHeldHook.Original(a1, key);
     }
 
 
-    delegate byte InputData_IsInputIDKeyReleasedDelegate(nint a1, int key);
-    [Signature("E8 ?? ?? ?? ?? 88 43 0F", DetourName = nameof(InputData_IsInputIDKeyReleasedDetour), Fallibility = Fallibility.Infallible)]
-    Hook<InputData_IsInputIDKeyReleasedDelegate> InputData_IsInputIDKeyReleasedHook;
-    byte InputData_IsInputIDKeyReleasedDetour(nint a1, int key)
+    Hook<InputData.Delegates.IsInputIdReleased> InputData_IsInputIdReleasedHook;
+    bool InputData_IsInputIdReleasedDetour(InputData* a1, InputId key)
     {
         //InternalLog.Verbose($"Released: {key}");
-        if (key.EqualsAny(MoveManager.BlockedKeys)) return 0;
-        return InputData_IsInputIDKeyReleasedHook.Original(a1, key);
+        if (((int)key).EqualsAny(MoveManager.BlockedKeys)) return false;
+        return InputData_IsInputIdReleasedHook.Original(a1, key);
     }
 
     internal void EnableHooks()
     {
-        InputData_IsInputIDKeyPressedHook.Enable();
-        InputData_IsInputIDKeyClickedHook.Enable();
-        InputData_IsInputIDKeyHeldHook.Enable();
-        InputData_IsInputIDKeyReleasedHook.Enable();
+        InputData_IsInputIdDownHook.Enable();
+        InputData_IsInputIdPressedHook.Enable();
+        InputData_IsInputIdHeldHook.Enable();
+        InputData_IsInputIdReleasedHook.Enable();
     }
 
     internal void EnableMouseAutoMoveHook()
@@ -145,10 +141,10 @@ internal unsafe class Memory : IDisposable
     internal void DisableHooks()
     {
         MouseAutoMoveHook.Disable();
-        InputData_IsInputIDKeyPressedHook.Disable();
-        InputData_IsInputIDKeyClickedHook.Disable();
-        InputData_IsInputIDKeyHeldHook.Disable();
-        InputData_IsInputIDKeyReleasedHook.Disable();
+        InputData_IsInputIdDownHook.Disable();
+        InputData_IsInputIdPressedHook.Disable();
+        InputData_IsInputIdHeldHook.Disable();
+        InputData_IsInputIdReleasedHook.Disable();
     }
 
     internal void DisableMouseAutoMoveHook()
@@ -160,10 +156,10 @@ internal unsafe class Memory : IDisposable
     {
         DisableHooks();
         DisableMouseAutoMoveHook();
-        InputData_IsInputIDKeyPressedHook.Dispose();
-        InputData_IsInputIDKeyClickedHook.Dispose();
-        InputData_IsInputIDKeyHeldHook.Dispose();
-        InputData_IsInputIDKeyReleasedHook.Dispose();
+        InputData_IsInputIdDownHook.Dispose();
+        InputData_IsInputIdPressedHook.Dispose();
+        InputData_IsInputIdHeldHook.Dispose();
+        InputData_IsInputIdReleasedHook.Dispose();
         UseActionHook.Disable();
         UseActionHook.Dispose();
     }
